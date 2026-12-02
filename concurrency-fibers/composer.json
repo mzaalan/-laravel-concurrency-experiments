@@ -1,0 +1,14 @@
+{
+  "name": "experiments/laravel-concurrency",
+  "description": "Reproduce shared transaction state across PHP Fibers",
+  "type": "project",
+  "require": {
+    "php": "^8.6",
+    "ext-pdo": "*",
+    "ext-pdo_sqlite": "*",
+    "illuminate/database": "^13.0"
+  },
+  "scripts": {
+    "test": "@php transaction-scenario-test.php"
+  }
+}

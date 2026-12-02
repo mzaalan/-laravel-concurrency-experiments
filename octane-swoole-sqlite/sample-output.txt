@@ -1,0 +1,84 @@
+PHP 8.3.6 | Swoole 6.0.2 | Laravel Framework 12.75.0 | Octane v2.26.0 | SQLite | 1 worker
+
+################################################################
+# COROUTINES OFF (Octane defaults: enable_coroutine => false)
+################################################################
+  Effective Swoole options: []
+
+[1] Shared objects between requests
+  6 sequential requests to /probe (same number = same object in memory):
+    {"worker_pid":559,"app_sandbox":1,"db_manager":2,"db_connection":3,"pdo":4,"request":5}
+    {"worker_pid":559,"app_sandbox":6,"db_manager":2,"db_connection":3,"pdo":4,"request":7}
+    {"worker_pid":559,"app_sandbox":8,"db_manager":2,"db_connection":3,"pdo":4,"request":9}
+    {"worker_pid":559,"app_sandbox":10,"db_manager":2,"db_connection":3,"pdo":4,"request":11}
+    {"worker_pid":559,"app_sandbox":12,"db_manager":2,"db_connection":3,"pdo":4,"request":13}
+    {"worker_pid":559,"app_sandbox":14,"db_manager":2,"db_connection":3,"pdo":4,"request":15}
+  ✅ same worker for all requests (1)
+  ✅ new app sandbox per request (6)
+  ✅ DB manager shared (1)
+  ✅ DB connection shared (1)
+  ✅ PDO instance shared (1)
+
+[2] Transaction scenario — Request A uses facades after the wait (/request-a)
+  Request B -> HTTP 200, transactionLevel on entry = 0
+  Request A -> HTTP 200 | body: {"A":"rolled back","request_before_wait":"http:\/\/127.0.0.1:8000\/request-a","request_after_wait":"http:\/\/127.0.0.1:8000\/request-a"}
+  Final DB  -> {"A":100,"B":999}
+  ✅ B got HTTP 200 (200)
+  ✅ B waited for A (no shared transaction) (0)
+  ✅ A finished normally (no)
+  ✅ B's write kept (999)
+
+[3] Transaction scenario — no facades after the wait (/request-a2)
+  Request B -> HTTP 200, transactionLevel on entry = 0
+  Request A -> HTTP 200 | body: {"A":"rolled back","global_container_before_wait":16,"global_container_after_wait":16}
+  Final DB  -> {"A":100,"B":999}
+  ✅ B waited for A (no shared transaction) (0)
+  ✅ B's write kept (999)
+
+################################################################
+# COROUTINES ON  (enable_coroutine => true, hook_flags => SWOOLE_HOOK_ALL)
+################################################################
+  Effective Swoole options: {"enable_coroutine":true,"hook_flags":2147479551}
+
+[1] Shared objects between requests
+  6 sequential requests to /probe (same number = same object in memory):
+    {"worker_pid":649,"app_sandbox":1,"db_manager":2,"db_connection":3,"pdo":4,"request":5}
+    {"worker_pid":649,"app_sandbox":6,"db_manager":2,"db_connection":3,"pdo":4,"request":7}
+    {"worker_pid":649,"app_sandbox":8,"db_manager":2,"db_connection":3,"pdo":4,"request":9}
+    {"worker_pid":649,"app_sandbox":10,"db_manager":2,"db_connection":3,"pdo":4,"request":11}
+    {"worker_pid":649,"app_sandbox":12,"db_manager":2,"db_connection":3,"pdo":4,"request":13}
+    {"worker_pid":649,"app_sandbox":14,"db_manager":2,"db_connection":3,"pdo":4,"request":15}
+  ✅ same worker for all requests (1)
+  ✅ new app sandbox per request (6)
+  ✅ DB manager shared (1)
+  ✅ DB connection shared (1)
+  ✅ PDO instance shared (1)
+
+[2] Transaction scenario — Request A uses facades after the wait (/request-a)
+  Request B -> HTTP 200, transactionLevel on entry = 1
+  Request A -> HTTP 200 (header "Status: 500 Internal Server Error") | body: Internal server error.
+  Final DB  -> {"A":100,"B":100}
+  ✅ B got HTTP 200 (200)
+  ✅ B started inside A's open transaction (1)
+  ✅ A failed after resuming (container flushed by B) (yes)
+  ✅ B's write LOST (100)
+
+[3] Transaction scenario — no facades after the wait (/request-a2)
+  Request B -> HTTP 200, transactionLevel on entry = 1
+  Request A -> HTTP 200 (header "Status: 500 Internal Server Error") | body: Internal server error.
+  Final DB  -> {"A":100,"B":100}
+  ✅ B got HTTP 200 (200)
+  ✅ B started inside A's open transaction (1)
+  ✅ B's write LOST (100)
+  ✅ A failed after resuming (yes)
+
+  Note: Octane's Swoole client reports worker errors with a 'Status: 500' header
+  but Swoole sends the real status line as HTTP 200 (see SwooleClient::error()).
+
+  Container errors seen in the Octane log:
+          2 Class "config" does not exist
+          2 Target class [config] does not exist
+          1 Target class [events] does not exist
+
+ALL CHECKS MATCHED THE EXPECTED RESULTS.
+(For "on": that means the problems were reproduced — not that it is safe.)

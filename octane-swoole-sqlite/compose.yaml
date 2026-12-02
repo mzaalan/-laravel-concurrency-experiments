@@ -1,0 +1,10 @@
+services:
+  octane:
+    build:
+      context: .
+    init: true
+    environment:
+      # off  = Octane defaults (enable_coroutine => false)
+      # on   = enable_coroutine => true + SWOOLE_HOOK_ALL
+      # both = run "off" then "on" (default)
+      OCTANE_COROUTINES: ${OCTANE_COROUTINES:-both}
